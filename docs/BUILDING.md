@@ -29,14 +29,20 @@ and 12.70 with root `/data` access and balanced donors. The pinned `57fcc19` hel
 target-exit stress and a full one-shot elevation on firmware 12.70; it still requires an attended
 ProsperoEden qualification run on firmware 6.02.
 
-In this FW 14.40 fork (modified `2026-12-28`, GPL-3.0-or-later), the unmodified `57fcc19` Lapy
-helper and `self-updater.elf` are both rebuilt against the shared 14.40 helper SDK
+In this FW 14.40 fork ([fynnnnnnn/ProsperoEden-14XX](https://github.com/fynnnnnnn/ProsperoEden-14XX),
+modified `2026-12-28` / `2026-12-29`, GPL-3.0-or-later), the unmodified `57fcc19` Lapy helper and
+`self-updater.elf` are both rebuilt against the shared 14.40 helper SDK
 (`.deps/helper-ps5-payload-sdk-1440`, `ps5-payload-dev/sdk` `v0.50` + `dfcd88c5` `crt1.o`), and
-both build steps verify `tools/validate-loader-elf.py` and `0x14400000` in disassembly. On FW 14.40
-hardware, `eboot.bin` with `ShadowMount+ v1.7beta11` (`elevation=existing`, 6/6 system fonts),
-*Mario Kart 8 Deluxe* with upscaling, and the 14.40 `self-updater.elf` Stage 4a dry-run (all 102
-dynamic imports) are tested; 14.40 `lapy.elf` Stage 3 fallback elevation and `self-updater.elf`
-Stage 4b unpack/apply remain offline-verified only (`🟠 Untested`).
+both build steps verify `tools/validate-loader-elf.py` and `0x14400000` in disassembly. On real PS5
+FW 14.40 (`0x14400005`, `kstuff-ng` + `ShadowMount+ v1.7beta11`) hardware, the CI-built `eboot.bin`
+(4K OpenGL/AGC launcher, `elevation=existing`, 6/6 system fonts, `EDEN_ENABLE_UPDATE_CHECK=OFF`,
+*Mario Kart 8 Deluxe* 2160p 2x 120 Hz Vulkan/RADV locked 60 FPS with JIT 4/4 `active=1` and CRAM
+`ok=1`, plus FW 14.40 MK8D playtests verifying 59.94 Hz restore, 0 CRAM failures, MihawkGen, and
+DualSense PCM haptics/audio), `self-updater.elf` (102 imports, ShadowMountPlus `mount.lnk`
+resolution, dummy-ZIP staging + `cancel` cleanup), and `lapy.elf` (39 imports, kernel-layout probe
+`root_layout valid=1` and `+2/-2` donor refcount balance) are `✅ Tested`; live `lapy.elf`
+`PT_ATTACH` elevation on an un-elevated process and full `self-updater.elf` `apply` overwrite
+remain `🟠 Untested`.
 
 The first build takes a while (RADV and Eden are large). Later builds reuse everything that
 already exists: the dependencies, this checkout's build cache in

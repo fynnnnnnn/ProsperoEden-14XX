@@ -2,6 +2,44 @@
 
 What changed in each release of ProsperoEden, newest first. A release's notes on GitHub are its section here.
 
+## v1.005.001
+
+PS5 Firmware 14.40 (`0x14400000`) compatibility release of [fynnnnnnn/ProsperoEden-14XX](https://github.com/fynnnnnnn/ProsperoEden-14XX), based on upstream ProsperoEden [v1.005.000](#v1005000) (`heydemoura/ProsperoEden` `b5028416` / BlackBearReloaded). **Tested on PS5 FW 14.40.** Save your game before the first start.
+
+### Changes (PS5 FW 14.00–14.42 fork)
+
+- **Shared FW 14.40+ helper SDK for `lapy.elf` and `self-updater.elf`.** Both bundled helpers are rebuilt against `ps5-payload-dev/sdk` `v0.50` with `crt1.o` from pinned commit `dfcd88c5` (FW 14.00–14.42 kernel offsets). `eboot.bin` stays on the pinned boilerplate `v0.42` SDK to preserve RADV/Mesa ABI parity (`tools/check-radv-native.py`).
+- **Update checks disabled by default (`EDEN_ENABLE_UPDATE_CHECK=OFF`).** Prevents fork builds from querying `homebrew.page` or offering upstream `v0.42`-SDK releases as downgrades.
+- **Hardened release CI verification.** Release builds check `eboot.bin` 16 KiB PT_LOAD alignment (`tools/load_alignment.py`), `0777` ZIP permissions, and both `lapy.elf` and `self-updater.elf` against `tools/validate-loader-elf.py` and `0x14400000` in disassembly.
+- **Package version bumped to `01.005.001` (`v1.005.001`)** in `sce_sys/param.json` to distinguish this FW 14.40 fork release from upstream `01.005.000`.
+
+### Tested on real PS5 FW 14.40 hardware
+
+Verified on a retail PS5 running FW `14.40` (`0x14400005`) with `kstuff-ng` and `ShadowMount+ v1.7beta11`:
+
+- **`eboot.bin` — ✅ Tested:** CI-built `eboot.bin` verified on the 4K (`3840x2160`) OpenGL 4.6 / Mesa 26.2.0 (`PS5 AGC`) launcher with `ShadowMount+` `elevation=existing` (`uid=1/1 gid=1/1`), 6/6 `/preinst/common/font` system fonts, `EDEN_CRASH_REPORT` installed (0 crashes), `EDEN_SPARSE_TABLES` active, writable `/data/prosperoeden/cache/radv`, and live `[ProsperoEden] update check: Disabled in this build (EDEN_ENABLE_UPDATE_CHECK=OFF)`. *Mario Kart 8 Deluxe* verified on Vulkan/RADV (2160p 2x, 120 Hz output) at locked 60.000 FPS (`not_shown=0`, 1,298 cached pipelines, 0 `radv/ps5:`/`VK_ERROR`), JIT 4/4 aliases `active=1` (0 `errno=13`), and CRAM `ok=1`; MK8D sessions on the same FW 14.40 console also verified Docked & Handheld 2x, clean 59.94 Hz restore, 0 CRAM failures, MihawkGen neural frame generation (`1,757,240 B` weights loaded and generating frames), and native DualSense PCM haptics (0 fallbacks) and audio.
+- **`self-updater.elf` — ✅ Tested (staging + `cancel`):** CI-built `self-updater.elf` loaded via port 9021 with `0x14400000` CRT and all 102 dynamic imports resolved; verified ShadowMountPlus `mount.lnk` resolution (`/data/homebrew/PPSA99008`), dummy-ZIP SHA-256 check, unpack, progress, `chmod 0777`, and clean `cancel` removal of `/data/self-update` with 0 errors and installed app files untouched.
+- **`lapy.elf` — ✅ Tested (kernel-layout & refcount probe):** CI-built `lapy.elf` loaded via port 9021 with `0x14400000` CRT and all 39 dynamic imports resolved; verified FW 14.40 kernel struct offsets (`group_layout valid=1`, `thread_credential_slot offset=0x140`, `rfork` donor `+2/+2` to `-2/-2` refcount balance, `root_layout valid=1` on attempt 1) and clean `target_mismatch` wire rejection with 0 kernel errors and no lingering processes.
+
+### Not tested yet (`🟠 Untested`)
+
+- **Other FW 14.xx point releases** (`14.00`, `14.10`, `14.20`, `14.22`, `14.23`, `14.42`) — covered by the same `dfcd88c5` SDK offset family as 14.40, not tested on console hardware.
+- **FW 1.00–13.60** — not tested with this fork (`ℹ️ Use upstream` `v1.005.000`).
+- **Live `lapy.elf` `PT_ATTACH` elevation on an un-elevated process** — not needed under ShadowMountPlus `>= 1.7beta4`, which already grants `elevation=existing`.
+- **Full `self-updater.elf` `apply` overwrite** — staging and `cancel` were tested; in-place overwrite of `/data/homebrew/PPSA99008` was not run.
+- **OpenGL game renderer** (launcher used OpenGL; gameplay ran on Vulkan), **rest mode**, **external USB exFAT storage**, and **multiplayer / RomM** on FW 14.40.
+
+### Credits, licenses and AI disclosure
+
+- Based on ProsperoEden `v1.005.000` by **BlackBearReloaded** (forked from [heydemoura/ProsperoEden](https://github.com/heydemoura/ProsperoEden) `b5028416`).
+- Upstream credits: **Eden** developers (emulator core), **Mihawk** (`PS5_Mesa`, `PS5_Vulkan`, `MihawkGen`), **darkxex** (`ps5-opengl`), **ArkSama** and **mpereiraesaa** (`PS5-Lapy-JB-Daemon`, MIT; shared protocol header LGPL-2.1-or-later), and **John Törnblom** (`ps5-payload-dev/sdk`).
+- Licensed under **GPL-3.0-or-later** ([LICENSE](../LICENSE)); third-party components keep their own licenses ([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)). Modified `2026-12-28` and `2026-12-29` per GPL-3.0 §5(a). See [docs/BUILDING.md](BUILDING.md) and [README.md](../README.md).
+- AI was used to assist in developing, porting, testing, and documenting this FW 14.40 fork.
+
+### Before updating
+
+Back up your saves and settings. The package contains no games, firmware or keys; keep your existing user-provided files. Copy `PPSA99008` to `/data/homebrew/PPSA99008` (or another folder scanned by ShadowMountPlus `>= 1.7beta4`). This remains an experimental pre-release.
+
 ## v1.005.000
 
 This alpha keeps each game in a folder of its own with everything that belongs to it, gives cheats their own list, adds a speed limit and a second frame generation method, and fixes a lost graphics device and black boxes that spread over the picture. Performance and compatibility still vary by game.
