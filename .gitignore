@@ -4,3 +4,10 @@ dist/
 results/
 .local/
 __pycache__/
+*.elf
+*.zip
+*.pkg
+*.ffpkg
+*.log
+*.keys
+dev.conf

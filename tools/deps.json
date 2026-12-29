@@ -113,14 +113,30 @@
       "path": ".deps/PS5-Lapy-JB-Daemon-57fcc19"
     },
     {
-      "name": "lapy-payload-sdk",
-      "about": "Official PS5 Payload SDK v0.42 used by the pinned Lapy helper",
+      "name": "helper-payload-sdk-base",
+      "about": "Official PS5 Payload SDK v0.50 base (includes libc++/libc++abi) shared by the Lapy and self-updater helpers",
       "kind": "archive",
-      "url": "https://github.com/ps5-payload-dev/sdk/releases/download/v0.42/ps5-payload-sdk.zip",
-      "sha256": "8cfbc7cd5811e719eb4f0c47eea668d3dc7b40bc8ab11c4a5031d40c23ec02da",
-      "extract": ".deps/lapy-ps5-payload-sdk-v0.42",
+      "url": "https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip",
+      "sha256": "2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2",
+      "extract": ".deps/helper-ps5-payload-sdk-1440",
       "strip": 1,
-      "creates": ".deps/lapy-ps5-payload-sdk-v0.42/bin/prospero-clang"
+      "creates": ".deps/helper-ps5-payload-sdk-1440/bin/prospero-clang"
+    },
+    {
+      "name": "helper-payload-sdk-crt1440",
+      "about": "Overlay crt1.o from ps5-payload-dev/sdk dfcd88c5 (FW 14.40/14.42 + procio/rtld fixes) onto the v0.50 helper SDK",
+      "kind": "git",
+      "url": "https://github.com/ps5-payload-dev/sdk.git",
+      "commit": "dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0",
+      "path": ".deps/ps5-payload-sdk-crt-dfcd88c5",
+      "setup": [
+        "bash",
+        "-euo",
+        "pipefail",
+        "-c",
+        "test -d ../helper-ps5-payload-sdk-1440/target/lib; if [[ -n ${LLVM_CONFIG:-} ]] && b=$(\"$LLVM_CONFIG\" --bindir 2>/dev/null) && [[ -x $b/clang && -x $b/ld.lld && -x $b/llvm-ar ]]; then make -C crt clean crt1.o LLVM_CONFIG=\"$LLVM_CONFIG\" CC=\"$b/clang\" LD=\"$b/ld.lld\" AR=\"$b/llvm-ar\"; elif command -v clang-21 >/dev/null && command -v ld.lld-21 >/dev/null && command -v llvm-ar-21 >/dev/null; then make -C crt clean crt1.o LLVM_CONFIG=true CC=clang-21 LD=ld.lld-21 AR=llvm-ar-21; elif command -v clang-18 >/dev/null && command -v ld.lld-18 >/dev/null && command -v llvm-ar-18 >/dev/null; then make -C crt clean crt1.o LLVM_CONFIG=true CC=clang-18 LD=ld.lld-18 AR=llvm-ar-18; else make -C crt clean crt1.o; fi; install -m 0644 crt/crt1.o ../helper-ps5-payload-sdk-1440/target/lib/crt1.o; touch ../helper-ps5-payload-sdk-1440/.crt1-dfcd88c5.stamp"
+      ],
+      "setup_creates": "../helper-ps5-payload-sdk-1440/.crt1-dfcd88c5.stamp"
     },
     {
       "name": "lapy-ps5log",

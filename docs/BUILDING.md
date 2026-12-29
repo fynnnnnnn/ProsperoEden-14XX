@@ -29,6 +29,15 @@ and 12.70 with root `/data` access and balanced donors. The pinned `57fcc19` hel
 target-exit stress and a full one-shot elevation on firmware 12.70; it still requires an attended
 ProsperoEden qualification run on firmware 6.02.
 
+In this FW 14.40 fork (modified `2026-12-28`, GPL-3.0-or-later), the unmodified `57fcc19` Lapy
+helper and `self-updater.elf` are both rebuilt against the shared 14.40 helper SDK
+(`.deps/helper-ps5-payload-sdk-1440`, `ps5-payload-dev/sdk` `v0.50` + `dfcd88c5` `crt1.o`), and
+both build steps verify `tools/validate-loader-elf.py` and `0x14400000` in disassembly. On FW 14.40
+hardware, `eboot.bin` with `ShadowMount+ v1.7beta11` (`elevation=existing`, 6/6 system fonts),
+*Mario Kart 8 Deluxe* with upscaling, and the 14.40 `self-updater.elf` Stage 4a dry-run (all 102
+dynamic imports) are tested; 14.40 `lapy.elf` Stage 3 fallback elevation and `self-updater.elf`
+Stage 4b unpack/apply remain offline-verified only (`🟠 Untested`).
+
 The first build takes a while (RADV and Eden are large). Later builds reuse everything that
 already exists: the dependencies, this checkout's build cache in
 `~/.cache/ps5-eden-headless.<hash>`, and ccache.
@@ -89,9 +98,22 @@ Inside this repository, in `.deps/`:
 - **PS5 OpenGL 4.6 SDK 1.0.2** (release archive), for the launcher and the OpenGL renderer.
 - **OpenSSL, zlib, libcurl and libpsl** from pacbrew v0.40.2.
 - **LLVM 18.1.8 compiler-rt** emulated-TLS sources and **fmt 12.1.0** headers.
-- **PS5-Lapy-JB-Daemon** at its pinned compatibility-fork commit, its pinned **ps5log** build input,
-  and the official **PS5 Payload SDK v0.42** used only to build the exact-title one-shot helper.
-  Eden itself continues to use the boilerplate's Payload SDK v0.42.
+- **PS5-Lapy-JB-Daemon** at its pinned compatibility-fork commit (`57fcc19`), its pinned **ps5log**
+  build input, and the shared **14.40 helper PS5 Payload SDK** (`.deps/helper-ps5-payload-sdk-1440`,
+  overridable via `EDEN_HELPER_PAYLOAD_SDK`): official `ps5-payload-dev/sdk` **v0.50** (providing
+  `libc++.a`, `libc++abi.a`, `libunwind` and stubs for both C11 `lapy.elf` and C++20
+  `self-updater.elf`) with `crt1.o` built and overlaid from pinned commit `dfcd88c5` (FW 14.40/14.42
+  offsets plus `kernel_procio`/`rtld` fixes).
+- **Why `boilerplate` stays on Payload SDK v0.42 for `eboot.bin` and RADV:** `eboot.bin` links the
+  boilerplate's native CRT (`radv_app_crt.cpp`) rather than payload-SDK `crt/kernel.c`, so it does
+  not depend on payload-SDK kernel offsets on FW 14.40. Keeping `../ps5-native-app-boilerplate` on
+  its pinned `v0.42` SDK preserves exact `libc++.a`, `libc++abi.a` and `libunwind.a` binary parity
+  with Mihawk's `PS5_PayloadSDK` fork as enforced by `tools/check-radv-native.py`.
+- **Compile-time update-check guard (`EDEN_ENABLE_UPDATE_CHECK`):** Defaults to `OFF` in
+  `headless/CMakeLists.txt` for this FW 14.40 fork (override with `-DEDEN_ENABLE_UPDATE_CHECK=ON` or
+  `EDEN_ENABLE_UPDATE_CHECK=ON`) so launcher startup does not query `homebrew.page` or offer
+  upstream `v0.42`-SDK builds as downgrades. `self-updater.elf` is still compiled with the 14.40
+  helper SDK and bundled to keep `headless/check_package.py` package schema parity intact.
 
 Next to this repository (`../`), as git checkouts:
 
@@ -205,9 +227,11 @@ downloads. To replace it, start the workflow on `main` by hand with "snapshot" t
 dependencies are reused instead of fetched) for a build on your own machine.
 
 - **Pull request** (by itself, at every push to it) and **manual run** (Actions > Release build >
-  Run workflow): builds the release files, checks the ZIP (intact, `eboot.bin` present, every
-  entry stored as 0777) and keeps `dist/` (the ZIP, `SHA256SUMS` and `release-notes.md`) as a
-  7-day artifact. Nothing is published. A push to
+  Run workflow): builds the release files, checks the ZIP (intact, `PPSA99008/eboot.bin` 16 KiB
+  aligned via `tools/load_alignment.py`, both extracted `PPSA99008/lapy.elf` and
+  `PPSA99008/self-updater.elf` passing `tools/validate-loader-elf.py` and containing `0x14400000`
+  in `llvm-objdump -d`, every entry stored as 0777) and keeps `dist/` (the ZIP, `SHA256SUMS` and
+  `release-notes.md`) as a 7-day artifact. Nothing is published. A push to
   `main` builds nothing; `main` is built the same way every night, to keep the caches a
   release's build starts from. The artifact is `ProsperoEden`; for
   a pull request it is `ProsperoEden-PR<number>-<commit>`, with the first seven characters of
@@ -217,11 +241,10 @@ dependencies are reused instead of fetched) for a build on your own machine.
   version, and publishes a pre-release with the ZIP and `SHA256SUMS` (a second job). The release notes come from the "vX.Y.Z" section of [the changelog](CHANGELOG.md).
 - Every run also keeps `build/symbols/` as an artifact with `-symbols` after the name: 90 days
   for a tag, 7 days otherwise.
-- A tag's or a manual run's ZIP is attested (signed build provenance): a release ZIP built by
-  the workflow can be checked with
-  `gh attestation verify ProsperoEden-vX.Y.Z.zip -R blackbearreloaded/ProsperoEden` (GitHub
-  CLI). This covers releases built by GitHub Actions from now on (after v1.000.090), not
-  earlier ones.
+- A tag's or a manual run's ZIP is attested (signed build provenance) on public repositories: a
+  release ZIP built by the workflow can be checked with
+  `gh attestation verify ProsperoEden-vX.Y.Z.zip -R <owner>/<repo>` (GitHub CLI), where
+  `<owner>/<repo>` is the repository that ran the workflow.
 
 A release is made by pushing the tag: the workflow builds, attests and publishes the ZIP and
 `SHA256SUMS`. Do not attach files to a release by hand. With no release for the tag, the workflow

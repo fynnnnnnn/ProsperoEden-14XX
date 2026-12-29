@@ -3163,6 +3163,7 @@ endif()
 
 # Consume the frozen, relocatable 4.6 SDK as one complete profile.
 option(EDEN_PS5_OPENGL "Use the PS5 EGL/OpenGL frontend" OFF)
+option(EDEN_ENABLE_UPDATE_CHECK "Check homebrew.page for upstream updates at launch" OFF)
 set(EDEN_DEV_ROM_ID "" CACHE STRING "Development-only first-launch title ID; empty uses launcher")
 if(NOT EDEN_DEV_ROM_ID STREQUAL "")
     string(LENGTH "${EDEN_DEV_ROM_ID}" dev_id_length)
@@ -3375,6 +3376,7 @@ endif()
                 COMMAND_EXPAND_LISTS VERBATIM)
             set_source_files_properties("${update_object}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
             target_sources(eden-headless PRIVATE "${EDEN_PORT_DIR}/update_notice.cpp" "${update_object}")
+            target_compile_definitions(eden-headless PRIVATE EDEN_ENABLE_UPDATE_CHECK=$<BOOL:${EDEN_ENABLE_UPDATE_CHECK}>)
             target_link_libraries(eden-headless PRIVATE
                 "${OPENSSL_SSL_LIBRARY}" "${OPENSSL_CRYPTO_LIBRARY}" "${ZLIB_LIBRARY}")
             # The launcher calls OpenGL by name (the SDK's headers), not through glad.

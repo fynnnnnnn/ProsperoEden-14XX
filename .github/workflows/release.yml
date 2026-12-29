@@ -8,8 +8,8 @@ name: Release build
 #
 # A pull request and a v* tag build by themselves; main is built every night, and any branch can
 # be built by hand (Actions > Release build > Run workflow). Every run builds the ZIP, checks it
-# (intact, eboot.bin, every entry 0777) and keeps it as a 7-day artifact; only a v* tag also
-# publishes it, as a pre-release.
+# (intact, eboot.bin alignment, 14.40 helper ELFs, every entry 0777) and keeps it as a 7-day
+# artifact; only a v* tag also publishes it, as a pre-release.
 # The nightly build of main is there for its caches: a tag's build can use no other branch's, so
 # a release compiles only what was merged since the night before.
 # A tag's or a manual run's ZIP also gets a signed attestation of where it was built.
@@ -219,24 +219,41 @@ jobs:
         run: test -f "dist/ProsperoEden-${GITHUB_REF_NAME}.zip"
 
       # tools/ci/make-dist.py writes every entry as 0777 (the console only starts an app whose
-      # files are open to all); this looks at the finished file once more.
+      # files are open to all); this looks at the finished file once more and verifies that
+      # eboot.bin is 16 KiB aligned and both bundled helper ELFs support FW 14.40 (0x14400000).
       - name: Check the ZIP and its checksum
         run: |
           set -euo pipefail
           cd dist
           python3 - ProsperoEden-v*.zip <<'PY'
-          import json, sys, zipfile
+          import json, pathlib, runpy, shutil, subprocess, sys, tempfile, zipfile
           assert len(sys.argv) == 2, f"expected one ZIP: {sys.argv[1:]}"
           archive = sys.argv[1]
+          tools_dir = pathlib.Path("..").resolve() / "tools"
+          objdump = shutil.which("llvm-objdump-18") or shutil.which("llvm-objdump-21") or shutil.which("llvm-objdump")
+          assert objdump, "llvm-objdump-18 or llvm-objdump is required to verify FW 14.40 helper ELFs"
+          load_alignment = runpy.run_path(str(tools_dir / "load_alignment.py"))["check_load_alignment"]
           with zipfile.ZipFile(archive) as z:
               assert z.testzip() is None, "damaged entry"
               names = z.namelist()
-              assert "PPSA99008/eboot.bin" in names, "no eboot.bin"
+              for required in ("PPSA99008/eboot.bin", "PPSA99008/lapy.elf", "PPSA99008/self-updater.elf"):
+                  assert required in names, f"missing {required}"
               wrong = [i.filename for i in z.infolist() if (i.external_attr >> 16) & 0o777 != 0o777]
               assert not wrong, f"entries not stored as 0777: {wrong[:3]}"
               version = json.loads(z.read("PPSA99008/sce_sys/param.json"))["contentVersion"]
               assert archive == f"ProsperoEden-v{version.removeprefix('0')}.zip", (archive, version)
-              print(f"{archive}: {len(names)} entries, all 0777, version {version}")
+              loads = load_alignment(z.read("PPSA99008/eboot.bin"))
+              with tempfile.TemporaryDirectory() as tmp:
+                  for member in ("PPSA99008/lapy.elf", "PPSA99008/self-updater.elf"):
+                      helper = pathlib.Path(tmp) / pathlib.Path(member).name
+                      helper.write_bytes(z.read(member))
+                      subprocess.run(
+                          [sys.executable, str(tools_dir / "validate-loader-elf.py"), str(helper)],
+                          check=True,
+                      )
+                      disasm = subprocess.check_output([objdump, "-d", str(helper)], text=True)
+                      assert "0x14400000" in disasm, f"{member} lacks FW 14.40 CRT support (0x14400000)"
+              print(f"{archive}: {len(names)} entries, all 0777, {len(loads)} aligned PT_LOAD segments, 14.40 helpers verified, version {version}")
           PY
           sha256sum -c SHA256SUMS
 

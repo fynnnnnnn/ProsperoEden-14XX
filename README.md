@@ -10,11 +10,34 @@
 
 **ProsperoEden is an unofficial PlayStation 5 port of [Eden](https://github.com/eden-emulator/mirror)** - an accurate, high-performance emulator. All credit for the emulator core belongs to the Eden project and its contributors. ProsperoEden is not affiliated with or endorsed by the Eden team or Sony.
 
-This is an early alpha. Video, audio, controller input, and saves have been confirmed working. Compatibility and performance will vary between games. The current release is **v1.005.000**. What changed in it, and in every release before, is in the [changelog](docs/CHANGELOG.md#v1005000).
+This is an early alpha. Video, audio, controller input, and saves have been confirmed working. Compatibility and performance will vary between games. The current upstream baseline is **v1.005.000**. What changed in it, and in every release before, is in the [changelog](docs/CHANGELOG.md#v1005000).
+
+## PS5 Firmware 14.40 fork notice
+
+This repository is a PS5 Firmware 14.40 (`0x14400000`) compatibility fork of ProsperoEden (`PPSA99008`), licensed under GPL-3.0-or-later.
+
+- **Modification notice (GPL-3.0 §5(a)):** Modified on **2026-12-28** to rebuild the bundled `lapy.elf` and `self-updater.elf` helpers with `ps5-payload-dev/sdk` FW 14.40+ support (`v0.50` base + `dfcd88c5` `crt1.o`, keeping `boilerplate`'s `v0.42` SDK untouched for `eboot.bin`/RADV ABI parity), disable upstream `homebrew.page` update checks by default (`EDEN_ENABLE_UPDATE_CHECK=OFF`) so fork builds do not offer downgrades, and enforce FW 14.40 helper verification in CI.
+- **Upstream credits:** Original ProsperoEden and PS5 native boilerplate by **BlackBearReloaded**; emulator core by the **Eden** project; PS5 Vulkan/Mesa driver and MihawkGen by **Mihawk**; PS5 OpenGL SDK by **darkxex**; Lapy elevation helper by **ArkSama** and **mpereiraesaa**; PS5 Payload SDK by **John Törnblom** (`ps5-payload-dev`).
+
+### Firmware compatibility (this fork)
+
+| Firmware | Status | Notes |
+|---|---|---|
+| **14.40** | ✅ Tested (partial) | Tested on a retail PS5 14.40 with `ShadowMount+ v1.7beta11` (`eboot.bin` launcher + OpenGL/AGC, `elevation=existing`, 6/6 `/preinst/common/font` system fonts without `lapy.elf`, `EDEN_SPARSE_TABLES=1`, `EDEN_CRASH_REPORT=1`, writable RADV shader cache), *Mario Kart 8 Deluxe* gameplay with upscaling, and 14.40 `self-updater.elf` Stage 4a port-9021 dry-run (all 102 dynamic imports + `0x14400000` CRT with zero disk writes). |
+| 14.00, 14.10, 14.20, 14.22, 14.23, 14.42 | 🟡 Untested, likely to work | Same `ps5-payload-dev/sdk` kernel offset family as 14.40 (`dfcd88c5` `crt1.o`), not yet tested on console. |
+| 1.00 to 13.60 | 🟠 Untested, might work | Covered by the SDK, but this fork has not been tested there. ℹ️ Use upstream `v1.005.000` on 13.60 and older. |
+
+**Save your game before the first start.**
+
+**Not tested yet on FW 14.40 (`🟠 Untested`, offline-verified only):**
+- 14.40 `lapy.elf` fallback elevation (Stage 3, needed only on setups without ShadowMountPlus sandbox `/data` mounting);
+- `self-updater.elf` full Stage 4b unpack/apply cycle;
+- A full CI-rebuilt release ZIP on console hardware;
+- Rest mode, external USB exFAT storage, and firmwares other than 14.40.
 
 ## Source code
 
-The complete ProsperoEden source is in this repository: the PS5 frontend and launcher in `headless/`, and the build and packaging tools in `tools/`. To build it yourself, run `make` on Linux (Ubuntu 26.04; WSL works). It fetches every dependency at its pinned revision and writes the release files to `dist/`; `make help` lists the other targets. See [docs/BUILDING.md](docs/BUILDING.md). A release ZIP built by GitHub Actions can be checked with `gh attestation verify <ZIP> -R blackbearreloaded/ProsperoEden` (GitHub CLI); this covers releases built from now on (after v1.000.090), not earlier ones.
+The complete ProsperoEden source is in this repository: the PS5 frontend and launcher in `headless/`, and the build and packaging tools in `tools/`. To build it yourself, run `make` on Linux (Ubuntu 26.04 or Ubuntu 24.04 via `tools/ci/setup-ubuntu-24.04.sh`; WSL works). It fetches every dependency at its pinned revision, builds both helpers with the shared 14.40 helper SDK (`v0.50` + `dfcd88c5` `crt1.o`), and writes the release files to `dist/`; `make help` lists the other targets. See [docs/BUILDING.md](docs/BUILDING.md). A release ZIP built by GitHub Actions can be checked with `gh attestation verify <ZIP> -R <owner>/<repo>` (GitHub CLI), where `<owner>/<repo>` is the repository that built the release.
 
 Local-wireless multiplayer through Eden rooms is new in v1.000.110 and experimental. See the
 [setup guide and current limitations](docs/MULTIPLAYER.md) and the
@@ -68,7 +91,7 @@ Local-wireless multiplayer through Eden rooms is new in v1.000.110 and experimen
 - **In-game shortcuts** - a performance overlay (Touchpad + R1), and Touchpad + L1 to end the game and return to the library. Leaving takes ten seconds at most, also while a game is still loading.
 - **Settings in one place** - a single JSON file under `/data/prosperoeden`, with game volume, mute, and detailed logging options. Logs keep the previous session.
 - **Speed limit** - **Settings > Performance > Speed limit** (and each game's own) lets a game run at 150%, 200%, 300% or without a limit: a game locked to 30 FPS can reach 60 at 200% when the console has time to spare, and a game timed by its frames plays faster with it; see [Speed limit](docs/SETTINGS.md#speed-limit).
-- **Updates from the menu** - when a newer release is listed on [homebrew.page](https://homebrew.page/ps5), ProsperoEden offers to install it each time it opens; **Skip** keeps the current version, and **Settings > Diagnostics > Update notices** off stops the offer (About still names the newer version); see [Updating](docs/INSTALL.md#updating).
+- **Updates from the menu** - when a newer release is listed on [homebrew.page](https://homebrew.page/ps5), ProsperoEden offers to install it each time it opens; **Skip** keeps the current version, and **Settings > Diagnostics > Update notices** off stops the offer (About still names the newer version); see [Updating](docs/INSTALL.md#updating). In this FW 14.40 fork, `EDEN_ENABLE_UPDATE_CHECK` defaults to `OFF` at compile time so the app does not query `homebrew.page` or offer upstream `v0.42`-SDK releases as downgrades.
 - **Crash reports** - if ProsperoEden stops because of an error, it saves a report with that session's logs, starts again and shows where the report is. **Settings > Diagnostics** also keeps the FTP log-folder path visible; attach the dated `crash-*.txt` report and its matching logs.
 - **Controllers, audio, and saves** - up to four DualSense controllers (one per signed-in PS5 user) with rumble and motion controls, game audio, and save data work out of the box. A game that gives a player a single Joy-Con is played with the whole DualSense: the shapes are that Joy-Con's four buttons, the D-pad and either stick are its stick, and L1/R1 and L2/R2 are its shoulder buttons. When the game has the Joy-Con held sideways, the DualSense is still held as usual: the stick, the buttons and the motion sensors are turned to match.
 - **Controller type per game** - some games take a Pro Controller and then only work with another controller. In **Library > Game settings > Controls**, **Controller type** gives the game a Pro Controller, the Handheld controller, Dual Joy-Cons, a Left Joy-Con or a Right Joy-Con. Left on **Automatic**, the game gets what it takes, a Pro Controller first.
@@ -146,7 +169,11 @@ changes from [PR #50](https://github.com/mpereiraesaa/PS5-Lapy-JB-Daemon/pull/50
 `54a095c` helper passed five automated launch/elevate/close cycles on firmware 6.02 and five on
 12.70 with root access and balanced donor references. The pinned helper completed the target-exit
 stress and a full one-shot elevation on firmware 12.70; it still requires an attended
-ProsperoEden qualification run on firmware 6.02.
+ProsperoEden qualification run on firmware 6.02. This FW 14.40 fork rebuilds the unmodified
+`57fcc19` source against the shared 14.40 helper SDK (`ps5-payload-dev/sdk` `v0.50` + `dfcd88c5`
+`crt1.o`): it is offline-verified and awaits Stage 3 hardware testing on FW 14.40 (with
+ShadowMountPlus `>= 1.7beta4`, `eboot.bin` runs with `elevation=existing` on FW 14.40 without
+invoking `lapy.elf`).
 
 ## Thanks
 

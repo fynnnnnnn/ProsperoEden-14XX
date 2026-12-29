@@ -52,10 +52,19 @@ cp "$root/build/lapy-owned-helper/LICENSE.Lapy" "$app/licenses/Lapy-MIT.txt"
 # (the source pictures beside it stay in the repository).
 # The self-update helper (headless/self_update_helper, the boilerplate's) is an ordinary payload:
 # the app sends it to the console's payload loader to replace the app's files once it has closed.
-# It does file work with the rights every payload has and never touches the kernel.
-make -s -C "$root/headless/self_update_helper" PS5_PAYLOAD_SDK="$template/.deps/native/ps5-payload-sdk" \
+# It runs outside the app's sandbox using a FW 14.40-capable Payload SDK (separate from
+# boilerplate's v0.42 SDK kept for eboot.bin/RADV ABI parity in tools/check-radv-native.py).
+helper_sdk="${EDEN_HELPER_PAYLOAD_SDK:-$root/.deps/helper-ps5-payload-sdk-1440}"
+test -x "$helper_sdk/bin/prospero-clang++"
+rm -rf "$root/build/self-update"
+make -s -C "$root/headless/self_update_helper" PS5_PAYLOAD_SDK="$helper_sdk" \
     OUTPUT="$root/build/self-update/self-updater.elf"
 python3 "$root/tools/validate-loader-elf.py" "$root/build/self-update/self-updater.elf"
+objdump=$(command -v llvm-objdump-18 || command -v llvm-objdump-21 || command -v llvm-objdump)
+"$objdump" -d "$root/build/self-update/self-updater.elf" | grep '0x14400000' >/dev/null || {
+    echo "self-updater.elf lacks FW 14.40 CRT support (0x14400000)" >&2
+    exit 1
+}
 cp "$root/build/self-update/self-updater.elf" "$app/self-updater.elf"
 cp "$root/sce_sys/"{param.json,icon0.png,pic0.dds,pic1.dds,snd0.at9} "$app/sce_sys/"
 rm -rf "$app/ui"

@@ -13,7 +13,10 @@
 #include "storage_paths.h"
 #include "update_check/self_update.h"
 #include "update_check/update_check.h"
-#ifdef EDEN_DEV_PROFILE
+#ifndef EDEN_ENABLE_UPDATE_CHECK
+#define EDEN_ENABLE_UPDATE_CHECK 0
+#endif
+#if EDEN_ENABLE_UPDATE_CHECK && defined(EDEN_DEV_PROFILE)
 #include <fstream>
 #endif
 
@@ -28,9 +31,6 @@ extern "C" const char* eden_self_update_path(int which) {
 
 namespace Eden::UpdateNotice {
 namespace {
-// libcurl and OpenSSL want more stack than a default thread of the console has.
-constexpr std::size_t kStackSize = 1024 * 1024;
-
 std::mutex lock;
 bool started = false;
 bool found = false;  // an offer nobody has been told about yet
@@ -38,6 +38,10 @@ self_update_check_result answer = SELF_UPDATE_UNKNOWN;
 self_update_offer offer{};
 self_update_job job{};  // zero until the first Begin, as the kit asks
 bool begun = false;
+
+#if EDEN_ENABLE_UPDATE_CHECK
+// libcurl and OpenSSL want more stack than a default thread of the console has.
+constexpr std::size_t kStackSize = 1024 * 1024;
 
 const char* ResultName(self_update_check_result result) {
     static const char* const names[] = {"available", "up-to-date", "unknown", "untrusted", "not-installable"};
@@ -107,6 +111,7 @@ void* Check(void*) {
     }
     return nullptr;
 }
+#endif
 
 Phase FromKit(self_update_phase phase) {
     switch (phase) {
@@ -128,6 +133,10 @@ void Start() {
         if (started) return;
         started = true;
     }
+#if !EDEN_ENABLE_UPDATE_CHECK
+    Report("update check", "Disabled in this build (EDEN_ENABLE_UPDATE_CHECK=OFF)");
+    return;
+#else
     pthread_attr_t attributes;
     if (pthread_attr_init(&attributes) != 0) return;
     pthread_attr_setstacksize(&attributes, kStackSize);
@@ -136,6 +145,7 @@ void Start() {
     if (pthread_create(&thread, &attributes, Check, nullptr) != 0)
         Report("update check", "The thread could not start");
     pthread_attr_destroy(&attributes);
+#endif
 }
 
 bool Take(Offer* out) {
